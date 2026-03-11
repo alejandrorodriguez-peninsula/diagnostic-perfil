@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diagnòstic de Perfil Professional</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #f5f5f5; color: #222; }
+
+  .container { max-width: 780px; margin: 0 auto; padding: 24px 16px; }
+
+  h1 { font-size: 1.4rem; font-weight: 700; color: #c00; margin-bottom: 4px; }
+  .subtitle { font-size: 0.9rem; color: #666; margin-bottom: 24px; }
+
+  /* Progress */
+  .progress-bar { background: #ddd; border-radius: 8px; height: 8px; margin-bottom: 24px; }
+  .progress-fill { background: #c00; height: 8px; border-radius: 8px; transition: width 0.4s; }
+  .progress-label { font-size: 0.8rem; color: #888; margin-bottom: 6px; }
+
+  /* Bloc header */
+  .bloc-header { font-size: 0.75rem; font-weight: 600; text-transform: uppercase;
+    color: #c00; letter-spacing: 0.05em; margin-bottom: 12px; }
+
+  /* Question card */
+  .question-card { background: white; border-radius: 12px; padding: 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 16px; }
+  .question-text { font-size: 1rem; font-weight: 600; margin-bottom: 16px; line-height: 1.5; }
+
+  /* Options */
+  .options { display: flex; flex-direction: column; gap: 10px; }
+  .option { display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+    border: 2px solid #eee; border-radius: 8px; cursor: pointer; transition: all 0.2s; }
+  .option:hover { border-color: #c00; background: #fff5f5; }
+  .option.selected { border-color: #c00; background: #fff0f0; }
+  .option input[type=radio] { display: none; }
+  .option-letter { width: 28px; height: 28px; border-radius: 50%; background: #eee;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.8rem; font-weight: 700; flex-shrink: 0; transition: all 0.2s; }
+  .option.selected .option-letter { background: #c00; color: white; }
+  .option-text { font-size: 0.9rem; line-height: 1.4; }
+
+  /* Navigation */
+  .nav { display: flex; justify-content: space-between; align-items: center; margin-top: 24px; }
+  .btn { padding: 10px 24px; border-radius: 8px; border: none; cursor: pointer;
+    font-size: 0.9rem; font-weight: 600; transition: all 0.2s; }
+  .btn-primary { background: #c00; color: white; }
+  .btn-primary:hover { background: #a00; }
+  .btn-primary:disabled { background: #ccc; cursor: not-allowed; }
+  .btn-secondary { background: white; color: #555; border: 2px solid #ddd; }
+  .btn-secondary:hover { border-color: #aaa; }
+
+  /* Result */
+  .result-card { background: white; border-radius: 12px; padding: 32px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08); text-align: center; }
+  .result-emoji { font-size: 3rem; margin-bottom: 12px; }
+  .result-title { font-size: 0.85rem; text-transform: uppercase; color: #888;
+    letter-spacing: 0.1em; margin-bottom: 8px; }
+  .result-profile { font-size: 2rem; font-weight: 800; color: #c00; margin-bottom: 8px; }
+  .result-desc { font-size: 0.95rem; color: #555; margin-bottom: 24px; line-height: 1.6; }
+  .result-scores { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 28px; }
+  .score-pill { background: #f5f5f5; border-radius: 20px; padding: 4px 12px;
+    font-size: 0.8rem; color: #555; }
+  .score-pill.top { background: #fff0f0; color: #c00; font-weight: 700; border: 1px solid #fcc; }
+  .btn-continue { background: #c00; color: white; padding: 14px 32px;
+    border-radius: 8px; border: none; font-size: 1rem; font-weight: 700;
+    cursor: pointer; display: inline-block; text-decoration: none; }
+  .btn-continue:hover { background: #a00; }
+
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- QUIZ SECTION -->
+  <div id="quiz-section">
+    <h1>Diagnòstic de Perfil Professional</h1>
+    <p class="subtitle">Respon les 15 preguntes per descobrir el teu perfil en ciberseguretat.</p>
+
+    <p class="progress-label" id="progress-label">Pregunta 1 de 15</p>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:6.67%"></div></div>
+
+    <div id="question-container"></div>
+
+    <div class="nav">
+      <button class="btn btn-secondary" id="btn-prev" onclick="navigate(-1)">← Anterior</button>
+      <button class="btn btn-primary" id="btn-next" onclick="navigate(1)" disabled>Següent →</button>
+    </div>
+  </div>
+
+  <!-- RESULT SECTION -->
+  <div id="result-section" class="hidden">
+    <div class="result-card">
+      <div class="result-emoji" id="result-emoji"></div>
+      <div class="result-title">El teu perfil professional és</div>
+      <div class="result-profile" id="result-profile"></div>
+      <div class="result-desc" id="result-desc"></div>
+      <div class="result-scores" id="result-scores"></div>
+      <a id="btn-continue" class="btn-continue" href="#">Accedir al meu itinerari →</a>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const PROFILES = {
+  PT:      { name: "Pentester",             emoji: "🔓", desc: "T'apassiona trobar vulnerabilitats i pensar com un atacant. El teu camí és l'hacking ètic i les proves d'intrusió." },
+  Arch:    { name: "Arquitecte de Seguretat",emoji: "🏗️", desc: "Tens visió sistèmica i t'agrada dissenyar solucions segures des de zero." },
+  Impl:    { name: "Implementer",            emoji: "⚙️", desc: "Ets pràctic i t'agrada desplegar i configurar controls de seguretat reals." },
+  IR:      { name: "Incident Responder",     emoji: "🚨", desc: "Ets àgil sota pressió i t'agrada respondre a incidents en temps real." },
+  CTI:     { name: "CTI Analyst",            emoji: "🔍", desc: "T'apassiona analitzar amenaces, actors maliciosos i intel·ligència." },
+  Forensic:{ name: "Analista Forense",       emoji: "🧪", desc: "T'atreu investigar el que ha passat després d'un incident, amb rigor i metodologia." },
+  CISO:    { name: "CISO / Directiu",        emoji: "👔", desc: "Tens visió estratègica i vols liderar la seguretat a nivell organitzatiu." },
+  Risk:    { name: "Risk Manager",           emoji: "⚖️", desc: "Ets analític i t'agrada identificar, avaluar i mitigar riscos." },
+  Legal:   { name: "Expert Legal / Compliance", emoji: "📜", desc: "T'interessen les normatives, lleis i el compliment regulatori en ciberseguretat." },
+  Auditor: { name: "Auditor",                emoji: "📋", desc: "T'agrada revisar controls, processos i garantir que tot funciona correctament." },
+  Educator:{ name: "Educador / Formador",    emoji: "🎓", desc: "La teva vocació és transmetre coneixement i fer créixer altres professionals." }
+};
+
+// URLs dels cursos per perfil — MODIFICA AQUÍ
+const COURSE_URLS = {
+  PT:       "#curs-pentester",
+  Arch:     "#curs-arquitecte",
+  Impl:     "#curs-implementer",
+  IR:       "#curs-incident-responder",
+  CTI:      "#curs-cti",
+  Forensic: "#curs-forense",
+  CISO:     "#curs-ciso",
+  Risk:     "#curs-risk",
+  Legal:    "#curs-legal",
+  Auditor:  "#curs-auditor",
+  Educator: "#curs-educator"
+};
+
+const QUESTIONS = [
+  // BLOC 1
+  {
+    bloc: "Bloc 1 — Experiència i context professional",
+    text: "Q1. En quin tipus d'entorn has desenvolupat principalment la teva activitat professional?",
+    options: [
+      { letter:"A", text:"IT / sistemes / desenvolupament",              votes:["PT","Arch","Impl"] },
+      { letter:"B", text:"Seguretat de la informació o ciberseguretat",   votes:["PT","IR","CTI","Forensic"] },
+      { letter:"C", text:"Gestió, direcció o governança",                 votes:["CISO","Risk"] },
+      { letter:"D", text:"Àmbit legal, normatiu o compliance",            votes:["Legal","Risk"] },
+      { letter:"E", text:"Formació, docència o divulgació",               votes:["Educator"] },
+      { letter:"F", text:"Altres / en procés de reorientació",            votes:[] }
+    ]
+  },
+  {
+    bloc: "Bloc 1 — Experiència i context professional",
+    text: "Q2. Quin tipus de funcions has realitzat més sovint?",
+    options: [
+      { letter:"A", text:"Tasques tècniques sobre sistemes o aplicacions", votes:["PT","Impl","IR"] },
+      { letter:"B", text:"Anàlisi, revisió o auditoria",                   votes:["Auditor","CTI","Forensic"] },
+      { letter:"C", text:"Coordinació d'equips o presa de decisions",      votes:["CISO"] },
+      { letter:"D", text:"Definició de processos, polítiques o normes",    votes:["Legal","Risk"] },
+      { letter:"E", text:"Formació, assessorament o suport",               votes:["Educator"] }
+    ]
+  },
+  {
+    bloc: "Bloc 1 — Experiència i context professional",
+    text: "Q3. El teu interès principal és…",
+    options: [
+      { letter:"A", text:"Especialitzar-me tècnicament",               votes:["PT","Impl"] },
+      { letter:"B", text:"Analitzar problemes complexos",              votes:["CTI","Forensic"] },
+      { letter:"C", text:"Tenir visió global i estratègica",           votes:["CISO","Arch"] },
+      { letter:"D", text:"Garantir compliment i reducció de riscos",   votes:["Risk","Legal"] },
+      { letter:"E", text:"Transmetre coneixement",                     votes:["Educator"] }
+    ]
+  },
+  // BLOC 2
+  {
+    bloc: "Bloc 2 — Activitats preferides",
+    text: "Q4. Quina activitat t'atreu més?",
+    options: [
+      { letter:"A", text:"Detectar vulnerabilitats i explotar-les de forma controlada", votes:["PT"] },
+      { letter:"B", text:"Dissenyar solucions segures",                                 votes:["Arch"] },
+      { letter:"C", text:"Respondre a incidents reals",                                 votes:["IR"] },
+      { letter:"D", text:"Investigar què ha passat després d'un incident",              votes:["Forensic"] },
+      { letter:"E", text:"Analitzar riscos i complir normatives",                       votes:["Risk","Legal"] }
+    ]
+  },
+  {
+    bloc: "Bloc 2 — Activitats preferides",
+    text: "Q5. Davant d'un problema de seguretat, prefereixes…",
+    options: [
+      { letter:"A", text:"Posar-hi les mans i provar coses",     votes:["PT","IR"] },
+      { letter:"B", text:"Analitzar dades abans d'actuar",       votes:["CTI","Forensic"] },
+      { letter:"C", text:"Coordinar la resposta",                votes:["CISO"] },
+      { letter:"D", text:"Revisar processos i controls",         votes:["Auditor","Risk"] },
+      { letter:"E", text:"Explicar-ho a altres persones",        votes:["Educator"] }
+    ]
+  },
+  {
+    bloc: "Bloc 2 — Activitats preferides",
+    text: "Q6. Et sents més còmode treballant…",
+    options: [
+      { letter:"A", text:"Amb eines tècniques i terminals",          votes:["PT","Impl"] },
+      { letter:"B", text:"Amb informes i dades",                     votes:["CTI","Auditor"] },
+      { letter:"C", text:"Amb persones i equips",                    votes:["CISO"] },
+      { letter:"D", text:"Amb normes i documentació",                votes:["Legal","Risk"] },
+      { letter:"E", text:"Amb alumnes o professionals en formació",  votes:["Educator"] }
+    ]
+  },
+  {
+    bloc: "Bloc 2 — Activitats preferides",
+    text: "Q7. Quin tipus d'impacte vols tenir?",
+    options: [
+      { letter:"A", text:"Millorar la seguretat tècnica",                    votes:["PT","Arch"] },
+      { letter:"B", text:"Prevenir incidents futurs",                        votes:["CTI","Risk"] },
+      { letter:"C", text:"Respondre ràpidament a crisis",                    votes:["IR"] },
+      { letter:"D", text:"Assegurar compliment i confiança",                 votes:["Legal","Auditor"] },
+      { letter:"E", text:"Fer créixer capacitats en altres persones",        votes:["Educator"] }
+    ]
+  },
+  // BLOC 3
+  {
+    bloc: "Bloc 3 — Orientació professional i responsabilitat",
+    text: "Q8. Quin nivell de responsabilitat t'agradaria assumir?",
+    options: [
+      { letter:"A", text:"Tècnica individual",          votes:["PT","Impl"] },
+      { letter:"B", text:"Especialista expert",         votes:["CTI","Forensic"] },
+      { letter:"C", text:"Coordinació d'equips",        votes:["IR","Arch"] },
+      { letter:"D", text:"Responsabilitat global",      votes:["CISO"] },
+      { letter:"E", text:"Acompanyament i suport",      votes:["Educator"] }
+    ]
+  },
+  {
+    bloc: "Bloc 3 — Orientació professional i responsabilitat",
+    text: "Q9. Com et relaciones amb el risc?",
+    options: [
+      { letter:"A", text:"M'agrada explorar-lo",          votes:["PT"] },
+      { letter:"B", text:"L'analitzo en profunditat",     votes:["CTI"] },
+      { letter:"C", text:"El gestiono i prenc decisions", votes:["CISO"] },
+      { letter:"D", text:"El redueixo amb controls",      votes:["Risk"] },
+      { letter:"E", text:"El tradueixo en aprenentatge",  votes:["Educator"] }
+    ]
+  },
+  {
+    bloc: "Bloc 3 — Orientació professional i responsabilitat",
+    text: "Q10. Quin d'aquests rols et resulta més atractiu?",
+    options: [
+      { letter:"A", text:"Hacker ètic",                        votes:["PT"] },
+      { letter:"B", text:"Arquitecte de seguretat",            votes:["Arch"] },
+      { letter:"C", text:"Responsable de seguretat",           votes:["CISO"] },
+      { letter:"D", text:"Expert legal o de compliment",       votes:["Legal"] },
+      { letter:"E", text:"Formador en ciberseguretat",         votes:["Educator"] }
+    ]
+  },
+  {
+    bloc: "Bloc 3 — Orientació professional i responsabilitat",
+    text: "Q11. T'interessa més…",
+    options: [
+      { letter:"A", text:"El detall tècnic",       votes:["PT","Impl"] },
+      { letter:"B", text:"La visió sistèmica",     votes:["Arch","CTI"] },
+      { letter:"C", text:"La gestió i estratègia", votes:["CISO"] },
+      { letter:"D", text:"La normativa",           votes:["Legal","Risk"] },
+      { letter:"E", text:"La pedagogia",           votes:["Educator"] }
+    ]
+  },
+  // BLOC 4
+  {
+    bloc: "Bloc 4 — Validació final",
+    text: "Q12. Si haguessis de triar una sortida professional, seria…",
+    options: [
+      { letter:"A", text:"Pentester / Hacker ètic",          votes:["PT"],       weight:2 },
+      { letter:"B", text:"Arquitecte de seguretat",          votes:["Arch"],     weight:2 },
+      { letter:"C", text:"Implementer / Enginyer de seg.",   votes:["Impl"],     weight:2 },
+      { letter:"D", text:"Incident Responder",               votes:["IR"],       weight:2 },
+      { letter:"E", text:"CTI Analyst",                      votes:["CTI"],      weight:2 },
+      { letter:"F", text:"Analista Forense",                 votes:["Forensic"], weight:2 },
+      { letter:"G", text:"CISO / Directiu",                  votes:["CISO"],     weight:2 },
+      { letter:"H", text:"Risk Manager",                     votes:["Risk"],     weight:2 },
+      { letter:"I", text:"Expert Legal / Compliance",        votes:["Legal"],    weight:2 },
+      { letter:"J", text:"Auditor",                          votes:["Auditor"],  weight:2 },
+      { letter:"K", text:"Educador / Formador",              votes:["Educator"], weight:2 }
+    ]
+  },
+  {
+    bloc: "Bloc 4 — Validació final",
+    text: "Q13. Quin tipus de continguts et motiven més?",
+    options: [
+      { letter:"A", text:"Labs i pràctiques",        votes:["PT","IR"] },
+      { letter:"B", text:"Anàlisi de casos",         votes:["CTI","Forensic"] },
+      { letter:"C", text:"Models i frameworks",      votes:["Arch","CISO"] },
+      { letter:"D", text:"Legislació i estàndards",  votes:["Legal","Risk"] },
+      { letter:"E", text:"Materials didàctics",      votes:["Educator"] }
+    ]
+  },
+  {
+    bloc: "Bloc 4 — Validació final",
+    text: "Q14. Com t'imagines d'aquí a 5 anys?",
+    options: [
+      { letter:"A", text:"Referent tècnic en atac o defensa",              votes:["PT","Impl"] },
+      { letter:"B", text:"Expert en anàlisi d'amenaces o incidents",       votes:["CTI","Forensic","IR"] },
+      { letter:"C", text:"Líder de seguretat en una organització",         votes:["CISO","Arch"] },
+      { letter:"D", text:"Expert en gestió de riscos o compliment legal",  votes:["Risk","Legal","Auditor"] },
+      { letter:"E", text:"Formador o consultor de referència",             votes:["Educator"] }
+    ]
+  },
+  {
+    bloc: "Bloc 4 — Validació final",
+    text: "Q15. Amb quin perfil et sents més identificat actualment?",
+    options: [
+      { letter:"A", text:"Pentester / Atacant ètic",    votes:["PT"],        weight:1.5 },
+      { letter:"B", text:"Arquitecte / Enginyer",       votes:["Arch","Impl"],weight:1.5 },
+      { letter:"C", text:"Analista (CTI / Forense)",    votes:["CTI","Forensic"],weight:1.5 },
+      { letter:"D", text:"Gestor / Directiu",           votes:["CISO","Risk"],weight:1.5 },
+      { letter:"E", text:"Legal / Compliance / Auditor",votes:["Legal","Auditor"],weight:1.5 },
+      { letter:"F", text:"Formador / Educator",         votes:["Educator"],  weight:1.5 }
+    ]
+  }
+];
+
+let current = 0;
+let answers = new Array(QUESTIONS.length).fill(null);
+
+function renderQuestion() {
+  const q = QUESTIONS[current];
+  const container = document.getElementById('question-container');
+
+  const pct = ((current + 1) / QUESTIONS.length * 100).toFixed(1);
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-label').textContent = `Pregunta ${current+1} de ${QUESTIONS.length}`;
+
+  const isLast = current === QUESTIONS.length - 1;
+  const nextBtn = document.getElementById('btn-next');
+  nextBtn.textContent = isLast ? 'Finalitzar ✓' : 'Següent →';
+  nextBtn.disabled = answers[current] === null;
+  document.getElementById('btn-prev').style.visibility = current === 0 ? 'hidden' : 'visible';
+
+  container.innerHTML = `
+    <div class="bloc-header">${q.bloc}</div>
+    <div class="question-card">
+      <div class="question-text">${q.text}</div>
+      <div class="options">
+        ${q.options.map((opt, i) => `
+          <label class="option ${answers[current] === i ? 'selected' : ''}" onclick="selectOption(${i})">
+            <input type="radio" name="q" value="${i}" ${answers[current] === i ? 'checked' : ''}>
+            <span class="option-letter">${opt.letter}</span>
+            <span class="option-text">${opt.text}</span>
+          </label>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function selectOption(i) {
+  answers[current] = i;
+  document.querySelectorAll('.option').forEach((el, idx) => {
+    el.classList.toggle('selected', idx === i);
+  });
+  document.getElementById('btn-next').disabled = false;
+}
+
+function navigate(dir) {
+  const isLast = current === QUESTIONS.length - 1;
+  if (dir === 1 && isLast) { showResult(); return; }
+  current = Math.max(0, Math.min(QUESTIONS.length - 1, current + dir));
+  renderQuestion();
+}
+
+function showResult() {
+  // Compute scores
+  const scores = {};
+  Object.keys(PROFILES).forEach(p => scores[p] = 0);
+
+  QUESTIONS.forEach((q, qi) => {
+    const ansIdx = answers[qi];
+    if (ansIdx === null) return;
+    const opt = q.options[ansIdx];
+    const w = opt.weight || 1;
+    opt.votes.forEach(p => { if (scores[p] !== undefined) scores[p] += w; });
+  });
+
+  // Find winner
+  const sorted = Object.entries(scores).sort((a,b) => b[1]-a[1]);
+  const winner = sorted[0][0];
+  const profile = PROFILES[winner];
+
+  document.getElementById('quiz-section').classList.add('hidden');
+  document.getElementById('result-section').classList.remove('hidden');
+  document.getElementById('result-emoji').textContent = profile.emoji;
+  document.getElementById('result-profile').textContent = profile.name;
+  document.getElementById('result-desc').textContent = profile.desc;
+
+  // Score pills
+  const pillsHTML = sorted.slice(0,6).map(([p, s], i) =>
+    `<span class="score-pill ${i===0?'top':''}">${PROFILES[p].name}: ${s}</span>`
+  ).join('');
+  document.getElementById('result-scores').innerHTML = `<strong style="width:100%;text-align:center;font-size:0.8rem;color:#888;">Puntuació per perfil:</strong>` + pillsHTML;
+
+  // Set course URL
+  document.getElementById('btn-continue').href = COURSE_URLS[winner];
+}
+
+// Init
+renderQuestion();
+</script>
+</body>
+</html>
